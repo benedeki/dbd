@@ -50,7 +50,8 @@ class SimpleConfig:
         """Return a value as a string when present.
 
         :param key: Key to look up.
-        :return: A string representation, or ``None`` if the key is absent.
+        :return: A string representation, or ``None`` if the key is absent or
+            its value is ``None``.
         """
         value = self.get(key)
         if value is None:
@@ -64,9 +65,11 @@ class SimpleConfig:
         """Return a required or defaulted string value.
 
         :param key: Key to look up.
-        :param default: Value to return when the key is absent.
+        :param default: Value to return when the key is absent or its value is
+            ``None``.
         :return: The value converted to a string.
-        :raises KeyError: If the key is absent and no default is provided.
+        :raises KeyError: If the key is absent or its value is ``None`` and no
+            default is provided.
         """
         value = self.get_as_str_optional(key)
         if value is None:
@@ -79,9 +82,11 @@ class SimpleConfig:
         """Return a required or defaulted integer value.
 
         :param key: Key to look up.
-        :param default: Value to return when the key is absent.
+        :param default: Value to return when the key is absent or its value is
+            ``None``.
         :return: The value converted to an integer.
-        :raises KeyError: If the key is absent and no default is provided.
+        :raises KeyError: If the key is absent or its value is ``None`` and no
+            default is provided.
         """
         value = self.get(key)
         if value is None:
@@ -94,9 +99,11 @@ class SimpleConfig:
         """Return a required or defaulted boolean value.
 
         :param key: Key to look up.
-        :param default: Value to return when the key is absent.
+        :param default: Value to return when the key is absent or its value is
+            ``None``.
         :return: The normalized boolean value.
-        :raises KeyError: If the key is absent and no default is provided.
+        :raises KeyError: If the key is absent or its value is ``None`` and no
+            default is provided.
         :raises ValueError: If the value cannot be interpreted as a boolean.
         """
         value = self.get(key)
@@ -117,9 +124,11 @@ class SimpleConfig:
         """Return a required or defaulted floating-point value.
 
         :param key: Key to look up.
-        :param default: Value to return when the key is absent.
+        :param default: Value to return when the key is absent or its value is
+            ``None``.
         :return: The value converted to a float.
-        :raises KeyError: If the key is absent and no default is provided.
+        :raises KeyError: If the key is absent or its value is ``None`` and no
+            default is provided.
         """
         value = self.get(key)
         if value is None:
@@ -132,9 +141,11 @@ class SimpleConfig:
         """Return a value as a list.
 
         :param key: Key to look up.
-        :param default: Value to return when the key is absent.
+        :param default: Value to return when the key is absent or its value is
+            ``None``.
         :return: The existing list or a single value wrapped in a list.
-        :raises KeyError: If the key is absent and no default is provided.
+        :raises KeyError: If the key is absent or its value is ``None`` and no
+            default is provided.
         """
         value = self.get(key)
         if value is None:
@@ -149,9 +160,11 @@ class SimpleConfig:
         """Return a configuration value as a dictionary.
 
         :param key: Key to look up.
-        :param default: Value to return when the key is absent.
+        :param default: Value to return when the key is absent or its value is
+            ``None``.
         :return: The configuration dictionary.
-        :raises KeyError: If the key is absent and no default is provided.
+        :raises KeyError: If the key is absent or its value is ``None`` and no
+            default is provided.
         :raises ValueError: If the value is not a dictionary.
         """
         value = self.get(key)
@@ -167,9 +180,11 @@ class SimpleConfig:
         """Return a nested configuration wrapper.
 
         :param key: Key containing the nested configuration.
-        :param default: Dictionary to wrap when the key is absent.
+        :param default: Dictionary to wrap when the key is absent or its value
+            is ``None``.
         :return: A configuration wrapper around the nested dictionary.
-        :raises KeyError: If the key is absent and no default is provided.
+        :raises KeyError: If the key is absent or its value is ``None`` and no
+            default is provided.
         :raises ValueError: If the value is not a dictionary.
         """
         return SimpleConfig(self.get_as_dict(key, default))

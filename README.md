@@ -146,16 +146,21 @@ directories, for example:
 - [`documentation/schemas/file/source_provider.schema.json`](documentation/schemas/file/source_provider.schema.json)
 - [`documentation/schemas/file/secret_reader.schema.json`](documentation/schemas/file/secret_reader.schema.json)
 
-The root schema uses JSON Schema `$ref` for fixed schema relationships such as
-the driver configuration. Relative references are resolved from the schema
-file containing the `$ref`; therefore `./driver.schema.json` refers to
-`documentation/schemas/driver.schema.json`. Since the implementation schema
-depends on the configured `type`, tools should validate the corresponding
-implementation schema for the selected component.
+The root schema uses JSON Schema `$ref` for fixed schema relationships such as the driver configuration. Its `$id` sets
+the reference base to the GitHub URI, so `./driver.schema.json` resolves to
+`https://github.com/benedeki/dbd/documentation/schemas/driver.schema.json`.
+Validators may try to download that URI instead of using the local file, and the URI returns 404. To validate locally,
+load
+`documentation/schemas/driver.schema.json` into the validator's schema registry under its exact `$id`:
+`https://github.com/benedeki/dbd/documentation/schemas/driver.schema.json`.
+
+Since the implementation schema depends on the configured `type`, tools should
+validate the selected component's nested `config` object against its
+implementation schema.
 
 ### Expander placeholders
 
-Expander placeholders represent simple built-in functions that allow easy modularization of the configuration file. They 
+Expander placeholders represent simple built-in functions that allow easy modularization of the configuration file. They
 take one input argument.
 
 The syntax of the placeholders is as follows:

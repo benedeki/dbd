@@ -79,14 +79,13 @@ def _load_classes(config: ExpandableConfig) -> tuple[
 ]:
     """Create and initialize the configured deployment components.
 
-    :param config: Expanded configuration used to select and initialize the
-        component implementations.
+    :param config: Configuration to expand and use to select and initialize the component implementations.
     :return: A tuple containing the record keeper, source provider, and destination system.
     :raises KeyError: If a required component configuration value is missing.
     :raises ImportError: If a configured implementation module cannot be imported.
     :raises AttributeError: If a configured implementation class is not present.
     """
-    # TODO: Better configuration reade once #29 is implemented (avoid sub-config creation)
+    # TODO: Better configuration reader once #29 is implemented (avoid sub-config creation)
     # the secret reader configuration is needed expanded to be able to read secrets for the other components
     config.expand(branch = "secret_reader")
     # the above also means, that secret reader configuration cannot contain `SECRET` expander
@@ -132,6 +131,18 @@ def _load_one_class(config: SimpleConfig, default_source_file: str, default_clas
     result = result_class(sub_config)
     return result
 
+def _print_help() -> None:
+    """Print usage information to the console.
+
+    :return: None.
+    """
+    print("Usage: dbd <action> [<config_file>] [--key=value ...]")
+    print("Actions:")
+    print("  help (-h, --help) Show this help (configuration file not required)")
+    print("  install           Deploy changed sources")
+    print("Options:")
+    print("  --key=value    Provide configuration key with value")
+
 def main() -> None:
     """Load configuration and execute the requested deployment action.
 
@@ -141,12 +152,14 @@ def main() -> None:
         is not implemented.
     """
     action, config_file, clis = _load_parameters()
-    config = ExpandableConfig(config_file, clis)
-    record_keeper, source_provider, destination_system = _load_classes(config)
-    driver = Driver(config, record_keeper, source_provider, destination_system)
     match action:
         case Action.INSTALL:
+            config = ExpandableConfig(config_file, clis)
+            record_keeper, source_provider, destination_system = _load_classes(config)
+            driver = Driver(config, record_keeper, source_provider, destination_system)
             driver.install()
+        case Action.HELP:
+            _print_help()
         case _:
             raise NotImplementedError
 

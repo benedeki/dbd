@@ -38,11 +38,16 @@ class AbstractRecordKeeper(Configurable, ABC):
     def fail_session(self, source_name: str, source_hash: str, error_message: str) -> None:
         """Record a failed deployment and terminate the session.
 
+        The default implementation only raises ``RuntimeError``; it does not
+        record the failure or terminate the session. Implementations that own
+        the session must override this method to perform both actions.
+
         :param source_name: Name of the source that failed.
         :param source_hash: Hash of the failed source.
         :param error_message: Description of the deployment failure.
         :return: None.
-        :raises RuntimeError: When the default implementation is used.
+        :raises RuntimeError: When the default implementation is used, after
+            no failure is recorded and the session is not terminated.
         """
         raise RuntimeError(error_message)
 
