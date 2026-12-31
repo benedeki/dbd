@@ -77,18 +77,26 @@ def test_install_handles_deployment_statuses(status, expected_warnings):
     destination_system.deploy.return_value = status
     driver = make_driver(record_keeper, source_provider, destination_system)
 
-    warnings = driver.install()
-
-    assert warnings == expected_warnings
-    if isinstance(status, OpWarning):
-        record_keeper.record_deploy.assert_called_once()
-    else:
+    if isinstance(status, OpFailure):
+        with pytest.raises(
+            RuntimeError,
+            match="Deployment failed for source users: deployment failed",
+        ):
+            driver.install()
         record_keeper.fail_session.assert_called_once_with(
             "users",
             Driver._compute_hash("CREATE TABLE users;"),
             "deployment failed",
         )
-    record_keeper.end_session.assert_called_once_with(expected_warnings)
+        destination_system.close.assert_called_once_with(False)
+        record_keeper.end_session.assert_not_called()
+    else:
+        warnings = driver.install()
+
+        assert warnings == expected_warnings
+        record_keeper.record_deploy.assert_called_once()
+        destination_system.close.assert_called_once_with(True)
+        record_keeper.end_session.assert_called_once_with(expected_warnings)
 
 
 def test_install_skips_sources_that_do_not_need_deployment():

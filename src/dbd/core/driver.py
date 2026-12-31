@@ -128,6 +128,7 @@ class Driver(Configurable):
                         self._record_keeper.record_deploy(source_name, source_hash)
                     case OpFailure(msg):
                         self._record_keeper.fail_session(source_name, source_hash, msg)
+                        raise RuntimeError(f"Deployment failed for source {source_name}: {msg}")
             else:
                 self._record_keeper.source_checked(source_name)
         return warnings

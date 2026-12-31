@@ -14,8 +14,10 @@
 
 from __future__ import annotations
 
-from typing import Any
+from collections.abc import Callable
+from typing import Any, TypeVar
 
+T = TypeVar("T")
 
 class SimpleConfig:
     """Wrapper providing typed access to a configuration dictionary."""
@@ -38,13 +40,15 @@ class SimpleConfig:
         """
         return key in self._data
 
-    def get(self, key: str) -> Any:
+    def get(self, key: str, fail_on_missing: bool = True) -> Any:
         """Return a raw configuration value.
 
         :param key: Key to look up.
-        :return: The value, or ``None`` if the key is absent.
+        :return: The value associated with the key.
+        :raises KeyError: If the key is absent
         """
-        return self._data.get(key)
+        (value, _) = self._get_value(key, fail_on_missing=fail_on_missing)
+        return value
 
     def get_as_str_optional(self, key: str) -> str | None:
         """Return a value as a string when present.
@@ -53,7 +57,7 @@ class SimpleConfig:
         :return: A string representation, or ``None`` if the key is absent or
             its value is ``None``.
         """
-        value = self.get(key)
+        (value, _) = self._get_value(key, fail_on_missing=False)
         if value is None:
             return None
         if isinstance(value, list):
@@ -71,12 +75,7 @@ class SimpleConfig:
         :raises KeyError: If the key is absent or its value is ``None`` and no
             default is provided.
         """
-        value = self.get_as_str_optional(key)
-        if value is None:
-            if default is not None:
-                return default
-            raise KeyError(f"Configuration key '{key}' not found.")
-        return str(value)
+        return self._get_typed(key, self._to_str, default)
 
     def get_as_int(self, key: str, default: int | None = None) -> int:
         """Return a required or defaulted integer value.
@@ -88,12 +87,7 @@ class SimpleConfig:
         :raises KeyError: If the key is absent or its value is ``None`` and no
             default is provided.
         """
-        value = self.get(key)
-        if value is None:
-            if default is not None:
-                return default
-            raise KeyError(f"Configuration key '{key}' not found.")
-        return int(value)
+        return self._get_typed(key, int, default)
 
     def get_as_bool(self, key: str, default: bool | None = None) -> bool:
         """Return a required or defaulted boolean value.
@@ -106,19 +100,7 @@ class SimpleConfig:
             default is provided.
         :raises ValueError: If the value cannot be interpreted as a boolean.
         """
-        value = self.get(key)
-        if value is None:
-            if default is not None:
-                return default
-            raise KeyError(f"Configuration key '{key}' not found.")
-        if isinstance(value, bool):
-            return value
-        lowered = str(value).strip().lower()
-        if lowered in ("true", "1", "yes", "on"):
-            return True
-        if lowered in ("false", "0", "no", "off"):
-            return False
-        raise ValueError(f"Cannot interpret '{value}' as boolean")
+        return self._get_typed(key, self._to_bool, default)
 
     def get_as_float(self, key: str, default: float | None = None) -> float:
         """Return a required or defaulted floating-point value.
@@ -130,12 +112,7 @@ class SimpleConfig:
         :raises KeyError: If the key is absent or its value is ``None`` and no
             default is provided.
         """
-        value = self.get(key)
-        if value is None:
-            if default is not None:
-                return default
-            raise KeyError(f"Configuration key '{key}' not found.")
-        return float(value)
+        return self._get_typed(key, float, default)
 
     def get_as_list(self, key: str, default: list[Any] | None = None) -> list[Any]:
         """Return a value as a list.
@@ -147,14 +124,7 @@ class SimpleConfig:
         :raises KeyError: If the key is absent or its value is ``None`` and no
             default is provided.
         """
-        value = self.get(key)
-        if value is None:
-            if default is not None:
-                return default
-            raise KeyError(f"Configuration key '{key}' not found.")
-        if not isinstance(value, list):
-            value = [value]
-        return value
+        return self._get_typed(key, lambda v: v if isinstance(v, list) else [v], default)
 
     def get_as_dict(self, key: str, default: dict[str, Any] | None = None) -> dict[str, Any]:
         """Return a configuration value as a dictionary.
@@ -167,14 +137,7 @@ class SimpleConfig:
             default is provided.
         :raises ValueError: If the value is not a dictionary.
         """
-        value = self.get(key)
-        if value is None:
-            if default is not None:
-                return default
-            raise KeyError(f"Configuration key '{key}' not found.")
-        if not isinstance(value, dict):
-            raise ValueError(f"Configuration key '{key}' is not a dictionary.")
-        return value
+        return self._get_typed(key, self._to_dict, default)
 
     def get_as_config(self, key: str, default: dict[str, Any] | None = None) -> SimpleConfig:
         """Return a nested configuration wrapper.
@@ -188,3 +151,48 @@ class SimpleConfig:
         :raises ValueError: If the value is not a dictionary.
         """
         return SimpleConfig(self.get_as_dict(key, default))
+
+    def _get_value(self, key: str, fail_on_missing: bool = False) -> tuple[Any, bool]:
+        """Return a raw configuration value if it exists.
+
+        :param key: Key to look up.
+        :param fail_on_missing: Whether to raise an error if the key is missing.
+        :return: A tuple containing the value and a boolean indicating whether the key exists.
+
+        """
+        if key in self._data:
+            return self._data[key], True
+        if fail_on_missing:
+            raise KeyError(f"Configuration key '{key}' not found.")
+        return None, False
+
+    def _get_typed(self, key: str, convert: Callable[[Any], T], default: T | None = None) -> T:
+        value, exists = self._get_value(key, fail_on_missing=False)
+        if not exists or value is None:
+            if default is not None:
+                return default  # narrowed to T
+            raise KeyError(f"Configuration key '{key}' not found.")
+        try:
+            return convert(value)
+        except (TypeError, ValueError) as e:
+            raise ValueError(f"Configuration key '{key}': {e}") from e
+
+    def _to_str(self, value: Any) -> str:
+        if isinstance(value, list):
+            return "\n".join(str(item) for item in value)
+        return str(value)
+
+    def _to_bool(self, value: Any) -> bool:
+        if isinstance(value, bool):
+            return value
+        lowered = str(value).strip().lower()
+        if lowered in ("true", "1", "yes", "on"):
+            return True
+        if lowered in ("false", "0", "no", "off"):
+            return False
+        raise ValueError(f"Cannot interpret '{value}' as boolean")
+
+    def _to_dict(self, value: Any) -> dict[str, Any]:
+        if isinstance(value, dict):
+            return value
+        raise ValueError(f"'{value}' is not a dictionary.")
