@@ -74,6 +74,24 @@ def test_install_passes_initialization_exception_to_record_keeper():
     record_keeper.fail_session.assert_called_once_with("init", "", error)
 
 
+def test_install_records_source_read_exception():
+    error = OSError("could not read source")
+    record_keeper = Mock()
+    source_provider = Mock()
+    source_provider.get_sources_list.return_value = ["users"]
+    source_provider.get_source.side_effect = error
+    destination_system = Mock()
+    driver = make_driver(record_keeper, source_provider, destination_system)
+
+    with pytest.raises(OSError, match="could not read source") as exc_info:
+        driver.install()
+
+    assert exc_info.value is error
+    record_keeper.fail_session.assert_called_once_with("users", "", error)
+    destination_system.close.assert_called_once_with(False)
+    record_keeper.end_session.assert_not_called()
+
+
 @pytest.mark.parametrize(
     ("status", "expected_warnings"),
     [

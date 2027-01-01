@@ -180,12 +180,14 @@ class SimpleConfig:
         try:
             return convert(value)
         except (TypeError, ValueError):
-            target_type = convert if isinstance(convert, type) else get_type_hints(convert).get("return")
-            target_type = get_origin(target_type) or target_type
-            target_type_name = getattr(target_type, "__name__", "value")
-            raise ValueError(
-                f"Configuration key '{key}' cannot be converted to {target_type_name}"
-            ) from None # to suppress the original exception that may contain sensitive information
+            pass
+        # to suppress the original exception that may contain sensitive information
+        target_type = convert if isinstance(convert, type) else get_type_hints(convert).get("return")
+        target_type = get_origin(target_type) or target_type
+        target_type_name = getattr(target_type, "__name__", "value")
+        raise ValueError(
+            f"Configuration key '{key}' cannot be converted to {target_type_name}"
+        )
 
     def _to_str(self, value: Any) -> str:
         if isinstance(value, list):

@@ -50,9 +50,12 @@ class Driver(Configurable):
         """Deploy changed sources and return non-fatal warnings.
 
         :return: Mapping of source names to warning messages.
-        :raises Exception: When destination initialization or source deployment
-            fails. The exception is passed to the record keeper before it is
-            re-raised.
+        :raises Exception: A destination initialization exception is passed to
+            the record keeper and re-raised. An ``OpFailure`` result's error
+            is passed to the record keeper, which re-raises it. A source-read
+            exception is also passed to the record keeper with an empty source
+            hash. Other exceptions raised directly while processing a source
+            propagate after the destination is closed as unsuccessful.
         """
         self._record_keeper.start_session()
         success = False
@@ -110,11 +113,18 @@ class Driver(Configurable):
         """Deploy each source whose content hash has changed.
 
         :return: Mapping of source names to non-fatal deployment warnings.
-        :raises RuntimeError: When a deployment result fails the session.
+        :raises Exception: When source processing or deployment raises
+            directly, or when the record keeper re-raises an error from an
+            ``OpFailure`` result.
         """
         warnings = {}
         for source_name in self._source_provider.get_sources_list():
-            source_content = self._map_source_variables(self._source_provider.get_source(source_name))
+            try:
+                source_content = self._source_provider.get_source(source_name)
+            except Exception as read_error:
+                self._record_keeper.fail_session(source_name, "", read_error)
+                raise
+            source_content = self._map_source_variables(source_content)
             source_hash = self._compute_hash(source_content)
             recorded_hash = self._record_keeper.get_source_hash(source_name)
             if recorded_hash != source_hash:
@@ -125,8 +135,8 @@ class Driver(Configurable):
                     case OpWarning(msg):
                         warnings[source_name] = msg
                         self._record_keeper.record_deploy(source_name, source_hash)
-                    case OpFailure(error):
-                        self._record_keeper.fail_session(source_name, source_hash, error)
+                    case OpFailure(deploy_error):
+                        self._record_keeper.fail_session(source_name, source_hash, deploy_error)
             else:
                 self._record_keeper.source_checked(source_name)
         return warnings
