@@ -60,7 +60,7 @@ class Driver(Configurable):
         try:
             self._destination_system.init()
         except Exception as e:
-            self._record_keeper.fail_session("init", "", str(e))
+            self._record_keeper.fail_session("init", "", e)
             raise
         try:
             warnings = self._push_source()
@@ -126,9 +126,8 @@ class Driver(Configurable):
                     case OpWarning(msg):
                         warnings[source_name] = msg
                         self._record_keeper.record_deploy(source_name, source_hash)
-                    case OpFailure(msg):
-                        self._record_keeper.fail_session(source_name, source_hash, msg)
-                        raise RuntimeError(f"Deployment failed for source {source_name}: {msg}")
+                    case OpFailure(error):
+                        self._record_keeper.fail_session(source_name, source_hash, error)
             else:
                 self._record_keeper.source_checked(source_name)
         return warnings

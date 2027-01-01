@@ -60,11 +60,25 @@ def test_install_records_successful_deployment():
     record_keeper.end_session.assert_called_once_with({})
 
 
+def test_install_passes_initialization_exception_to_record_keeper():
+    error = RuntimeError("initialization failed")
+    record_keeper = Mock()
+    destination_system = Mock()
+    destination_system.init.side_effect = error
+    driver = make_driver(record_keeper, destination_system=destination_system)
+
+    with pytest.raises(RuntimeError, match="initialization failed") as exc_info:
+        driver.install()
+
+    assert exc_info.value is error
+    record_keeper.fail_session.assert_called_once_with("init", "", error)
+
+
 @pytest.mark.parametrize(
     ("status", "expected_warnings"),
     [
         (OpWarning("applied with caution"), {"users": "applied with caution"}),
-        (OpFailure("deployment failed"), {}),
+        (OpFailure(RuntimeError("deployment failed")), {}),
     ],
 )
 def test_install_handles_deployment_statuses(status, expected_warnings):
@@ -78,15 +92,14 @@ def test_install_handles_deployment_statuses(status, expected_warnings):
     driver = make_driver(record_keeper, source_provider, destination_system)
 
     if isinstance(status, OpFailure):
-        with pytest.raises(
-            RuntimeError,
-            match="Deployment failed for source users: deployment failed",
-        ):
+        record_keeper.fail_session.side_effect = status.error
+        with pytest.raises(RuntimeError, match="deployment failed") as exc_info:
             driver.install()
+        assert exc_info.value is status.error
         record_keeper.fail_session.assert_called_once_with(
             "users",
             Driver._compute_hash("CREATE TABLE users;"),
-            "deployment failed",
+            status.error,
         )
         destination_system.close.assert_called_once_with(False)
         record_keeper.end_session.assert_not_called()

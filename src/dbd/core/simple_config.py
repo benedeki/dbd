@@ -15,7 +15,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Any, TypeVar
+from typing import Any, TypeVar, get_origin, get_type_hints
 
 T = TypeVar("T")
 
@@ -124,7 +124,7 @@ class SimpleConfig:
         :raises KeyError: If the key is absent or its value is ``None`` and no
             default is provided.
         """
-        return self._get_typed(key, lambda v: v if isinstance(v, list) else [v], default)
+        return self._get_typed(key, self._to_list, default)
 
     def get_as_dict(self, key: str, default: dict[str, Any] | None = None) -> dict[str, Any]:
         """Return a configuration value as a dictionary.
@@ -166,7 +166,12 @@ class SimpleConfig:
             raise KeyError(f"Configuration key '{key}' not found.")
         return None, False
 
-    def _get_typed(self, key: str, convert: Callable[[Any], T], default: T | None = None) -> T:
+    def _get_typed(
+        self,
+        key: str,
+        convert: Callable[[Any], T],
+        default: T | None = None,
+    ) -> T:
         value, exists = self._get_value(key, fail_on_missing=False)
         if not exists or value is None:
             if default is not None:
@@ -174,13 +179,21 @@ class SimpleConfig:
             raise KeyError(f"Configuration key '{key}' not found.")
         try:
             return convert(value)
-        except (TypeError, ValueError) as e:
-            raise ValueError(f"Configuration key '{key}': {e}") from e
+        except (TypeError, ValueError):
+            target_type = convert if isinstance(convert, type) else get_type_hints(convert).get("return")
+            target_type = get_origin(target_type) or target_type
+            target_type_name = getattr(target_type, "__name__", "value")
+            raise ValueError(
+                f"Configuration key '{key}' cannot be converted to {target_type_name}"
+            ) from None # to suppress the original exception that may contain sensitive information
 
     def _to_str(self, value: Any) -> str:
         if isinstance(value, list):
             return "\n".join(str(item) for item in value)
         return str(value)
+
+    def _to_list(self, value: Any) -> list[Any]:
+        return value if isinstance(value, list) else [value]
 
     def _to_bool(self, value: Any) -> bool:
         if isinstance(value, bool):

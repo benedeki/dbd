@@ -86,17 +86,18 @@ def test_adds_ssl_certificate_when_configured():
 def test_returns_failure_when_postgres_rejects_source(config: SimpleConfig):
     connection = MagicMock()
     cursor = connection.cursor.return_value.__enter__.return_value
+    error = DatabaseError("syntax error")
 
     with patch("psycopg.connect", return_value=connection), patch(
         "psycopg.Error", DatabaseError
     ):
-        cursor.execute.side_effect = DatabaseError("syntax error")
+        cursor.execute.side_effect = error
         destination = DestinationSystem(config)
         destination.init()
         result = destination.deploy("INVALID SQL")
         destination.close(result == OpSuccess())
 
-    assert result == OpFailure("syntax error")
+    assert result == OpFailure(error)
     connection.rollback.assert_called_once_with()
     connection.commit.assert_not_called()
     connection.close.assert_called_once_with()
@@ -107,7 +108,9 @@ def test_rejects_deploy_before_initializing_one_transaction(config: SimpleConfig
 
     result = destination.deploy("CREATE TABLE example (id integer);")
 
-    assert result == OpFailure("No active connection for one_transaction mode.")
+    assert isinstance(result, OpFailure)
+    assert isinstance(result.error, RuntimeError)
+    assert str(result.error) == "No active connection for one_transaction mode."
     destination.close(False)
 
 
@@ -130,14 +133,15 @@ def test_returns_failure_for_individual_transaction_error():
     connection = MagicMock()
     connection.__enter__.return_value = connection
     cursor = connection.cursor.return_value.__enter__.return_value
-    cursor.execute.side_effect = DatabaseError("syntax error")
+    error = DatabaseError("syntax error")
+    cursor.execute.side_effect = error
 
     with patch("psycopg.connect", return_value=connection), patch(
         "psycopg.Error", DatabaseError
     ):
         result = DestinationSystem(config).deploy("INVALID SQL")
 
-    assert result == OpFailure("syntax error")
+    assert result == OpFailure(error)
 
 
 def test_executes_repeated_deploys_in_one_transaction(config: SimpleConfig):

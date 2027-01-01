@@ -110,14 +110,15 @@ class RecordKeeper(AbstractRecordKeeper, _PostgresConnector):
             self._reset()
 
 
-    def fail_session(self, source_name: str, source_hash: str, error_message: str) -> None:
+    def fail_session(self, source_name: str, source_hash: str, error: Exception) -> None:
         if self._session_id is None:
             raise RuntimeError("Session has not been started.")
         logs = {
             "error": {
                 "source_name": source_name,
                 "source_hash": source_hash,
-                "message": error_message
+                "error_type": type(error).__name__,
+                "message": str(error)
             }
         }
         if self.one_transaction:
@@ -130,7 +131,7 @@ class RecordKeeper(AbstractRecordKeeper, _PostgresConnector):
             with self._connect() as conn:
                 _DBDCloseSession.execute(conn, self._session_id, False, logs)
             self._reset()
-        super().fail_session(source_name, source_hash, error_message)
+        super().fail_session(source_name, source_hash, error)
 
 
 

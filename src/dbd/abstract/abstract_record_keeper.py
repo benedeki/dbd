@@ -35,21 +35,21 @@ class AbstractRecordKeeper(Configurable, ABC):
         :return: None.
         """
 
-    def fail_session(self, source_name: str, source_hash: str, error_message: str) -> None:
+    def fail_session(self, source_name: str, source_hash: str, error: Exception) -> None:
         """Record a failed deployment and terminate the session.
 
-        The default implementation only raises ``RuntimeError``; it does not
+        The default implementation only re-raises the error; it does not
         record the failure or terminate the session. Implementations that own
-        the session must override this method to perform both actions.
+        the session must override this method to perform those actions first.
 
         :param source_name: Name of the source that failed.
         :param source_hash: Hash of the failed source.
-        :param error_message: Description of the deployment failure.
+        :param error: The exception that caused the deployment failure.
         :return: None.
-        :raises RuntimeError: When the default implementation is used, after
-            no failure is recorded and the session is not terminated.
+        :raises Exception: The provided error, after no failure is recorded
+            and the session is not terminated.
         """
-        raise RuntimeError(error_message)
+        raise error
 
     @abstractmethod
     def get_source_hash(self, source_name: str) -> str | None:

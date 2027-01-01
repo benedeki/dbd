@@ -75,6 +75,22 @@ def test_scalar_getters_convert_values(getter, value, expected):
 
 
 @pytest.mark.parametrize(
+    ("getter", "value", "target_type"),
+    [
+        ("get_as_int", "not an integer", "int"),
+        ("get_as_bool", "maybe", "bool"),
+        ("get_as_float", "not a float", "float"),
+        ("get_as_dict", "not a dictionary", "dict"),
+    ],
+)
+def test_conversion_errors_report_target_type(getter, value, target_type):
+    with pytest.raises(ValueError) as exc_info:
+        getattr(SimpleConfig({"value": value}), getter)("value")
+
+    assert str(exc_info.value) == f"Configuration key 'value' cannot be converted to {target_type}"
+
+
+@pytest.mark.parametrize(
     ("value", "expected"),
     [
         (True, True),
@@ -92,7 +108,7 @@ def test_get_as_bool_converts_supported_values(value, expected):
 
 
 def test_get_as_bool_rejects_invalid_value():
-    with pytest.raises(ValueError, match="Cannot interpret 'maybe' as boolean"):
+    with pytest.raises(ValueError, match="cannot be converted to bool"):
         SimpleConfig({"value": "maybe"}).get_as_bool("value")
 
 
@@ -127,13 +143,13 @@ def test_get_as_dict_returns_mapping_reference():
 
 @pytest.mark.parametrize("value", ["example", 42, True, 3.14])
 def test_get_as_dict_rejects_scalar_value(value):
-    with pytest.raises(ValueError, match="is not a dictionary"):
+    with pytest.raises(ValueError, match="cannot be converted to dict"):
         SimpleConfig({"value": value}).get_as_dict("value")
 
 
 @pytest.mark.parametrize("value", ["example", 42, True, 3.14])
 def test_get_as_config_rejects_scalar_value(value):
-    with pytest.raises(ValueError, match="is not a dictionary"):
+    with pytest.raises(ValueError, match="cannot be converted to dict"):
         SimpleConfig({"value": value}).get_as_config("value")
 
 

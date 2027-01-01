@@ -50,12 +50,12 @@ class DestinationSystem(AbstractDestinationSystem, _PostgresConnector):
         if self.one_transaction:
             try:
                 if self._connection is None:
-                    return OpFailure("No active connection for one_transaction mode.")
+                    return OpFailure(RuntimeError("No active connection for one_transaction mode."))
                 with self._connection.cursor() as cursor:
                     cursor.execute(source.encode("utf-8"))
             except psycopg.Error as error:
                 self._transaction_failed = True
-                return OpFailure(str(error))
+                return OpFailure(error)
             return OpSuccess()
         else:
             try:
@@ -63,6 +63,6 @@ class DestinationSystem(AbstractDestinationSystem, _PostgresConnector):
                     with connection.cursor() as cursor:
                         cursor.execute(source.encode("utf-8"))
             except psycopg.Error as error:
-                return OpFailure(str(error))
+                return OpFailure(error)
 
             return OpSuccess()
