@@ -151,7 +151,7 @@ def test_session_methods_require_an_active_session(config: SimpleConfig):
 
     for method, args in (
         (record_keeper.end_session, ({},)),
-        (record_keeper.fail_session, ("users.sql", "hash", "error")),
+        (record_keeper.fail_session, ("users.sql", "hash", RuntimeError("error"))),
         (record_keeper.get_source_hash, ("users.sql",)),
         (record_keeper.record_deploy, ("users.sql", "hash")),
         (record_keeper.source_checked, ("users.sql",)),
@@ -173,9 +173,11 @@ def test_fail_session_raises_deployment_error(config: SimpleConfig):
     session_id = uuid4()
     record_keeper._session_id = session_id
     record_keeper._e_connection = MagicMock()
+    error = RuntimeError("deployment failed")
     with patch.object(postgres_record_keeper._DBDCloseSession, "execute"):
-        with pytest.raises(RuntimeError, match="deployment failed"):
-            record_keeper.fail_session("users.sql", "hash", "deployment failed")
+        with pytest.raises(RuntimeError, match="deployment failed") as exc_info:
+            record_keeper.fail_session("users.sql", "hash", error)
+    assert exc_info.value is error
 
 
 def test_individual_transaction_session_operations_use_new_connections(config: SimpleConfig):
@@ -210,8 +212,9 @@ def test_individual_transaction_session_operations_use_new_connections(config: S
         record_keeper.end_session({})
 
         record_keeper._session_id = session_id
+        error = RuntimeError("deployment failed")
         with pytest.raises(RuntimeError, match="deployment failed"):
-            record_keeper.fail_session("users.sql", "hash", "deployment failed")
+            record_keeper.fail_session("users.sql", "hash", error)
 
     assert connect.call_count == 6
     record_source.assert_called_once_with(connection, session_id, "users.sql", "hash")

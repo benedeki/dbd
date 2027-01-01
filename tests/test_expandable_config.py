@@ -158,6 +158,13 @@ def test_expand_resolves_config_references(tmp_path):
     assert config._data == {"source": "example", "copy": "example"}
 
 
+def test_expand_rejects_missing_config_reference(tmp_path):
+    config = create_config(tmp_path, {"copy": "__CFG(missing)"})
+
+    with pytest.raises(KeyError, match="Configuration key 'missing' not found"):
+        config.expand()
+
+
 def test_expand_supports_expanding_a_branch(tmp_path):
     config = create_config(tmp_path, {"nested": {"name": "__CLI(name)"}}, {"name": "example"})
 

@@ -17,14 +17,17 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class OpSuccess:
+    """Deployment result indicating success."""
     pass
 
 @dataclass(frozen=True)
 class OpWarning:
+    """Deployment result indicating success with a warning."""
     message: str
 
 @dataclass(frozen=True)
 class OpFailure:
-    message: str
+    """Deployment result indicating deployment failure."""
+    error: Exception
 
 OperationStatus = OpSuccess | OpWarning | OpFailure

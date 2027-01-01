@@ -26,15 +26,26 @@ def test_has_key_reports_whether_key_exists():
     assert "missing" not in config
 
 
-def test_get_returns_configured_value():
+def test_get_returns_configured_value_and_presence():
     value = {"nested": ["value"]}
     config = SimpleConfig({"value": value})
 
-    assert config.get("value") is value
+    result = config.get("value")
+
+    assert result is value
 
 
 def test_get_raises_for_missing_key():
-    assert SimpleConfig({}).get("missing") is None
+    with pytest.raises(KeyError):
+        SimpleConfig({}).get("missing")
+
+
+def test_get_returns_missing_status_when_failure_is_disabled():
+    assert SimpleConfig({}).get("missing", fail_on_missing=False) is None
+
+
+def test_get_distinguishes_configured_none_from_missing_key():
+    assert SimpleConfig({"value": None}).get("value") is None
 
 
 def test_get_as_str_returns_value_and_joins_lists():
@@ -64,6 +75,22 @@ def test_scalar_getters_convert_values(getter, value, expected):
 
 
 @pytest.mark.parametrize(
+    ("getter", "value", "target_type"),
+    [
+        ("get_as_int", "not an integer", "int"),
+        ("get_as_bool", "maybe", "bool"),
+        ("get_as_float", "not a float", "float"),
+        ("get_as_dict", "not a dictionary", "dict"),
+    ],
+)
+def test_conversion_errors_report_target_type(getter, value, target_type):
+    with pytest.raises(ValueError) as exc_info:
+        getattr(SimpleConfig({"value": value}), getter)("value")
+
+    assert str(exc_info.value) == f"Configuration key 'value' cannot be converted to {target_type}"
+
+
+@pytest.mark.parametrize(
     ("value", "expected"),
     [
         (True, True),
@@ -81,7 +108,7 @@ def test_get_as_bool_converts_supported_values(value, expected):
 
 
 def test_get_as_bool_rejects_invalid_value():
-    with pytest.raises(ValueError, match="Cannot interpret 'maybe' as boolean"):
+    with pytest.raises(ValueError, match="cannot be converted to bool"):
         SimpleConfig({"value": "maybe"}).get_as_bool("value")
 
 
@@ -116,13 +143,13 @@ def test_get_as_dict_returns_mapping_reference():
 
 @pytest.mark.parametrize("value", ["example", 42, True, 3.14])
 def test_get_as_dict_rejects_scalar_value(value):
-    with pytest.raises(ValueError, match="is not a dictionary"):
+    with pytest.raises(ValueError, match="cannot be converted to dict"):
         SimpleConfig({"value": value}).get_as_dict("value")
 
 
 @pytest.mark.parametrize("value", ["example", 42, True, 3.14])
 def test_get_as_config_rejects_scalar_value(value):
-    with pytest.raises(ValueError, match="is not a dictionary"):
+    with pytest.raises(ValueError, match="cannot be converted to dict"):
         SimpleConfig({"value": value}).get_as_config("value")
 
 
@@ -141,3 +168,27 @@ def test_get_as_config_rejects_scalar_value(value):
 def test_getters_raise_for_missing_values(getter):
     with pytest.raises(KeyError):
         getattr(SimpleConfig({}), getter)("missing")
+
+
+@pytest.mark.parametrize(
+    ("getter", "default"),
+    [
+        ("get_as_str", "fallback"),
+        ("get_as_int", 5),
+        ("get_as_bool", False),
+        ("get_as_float", 1.5),
+        ("get_as_list", ["fallback"]),
+        ("get_as_dict", {"fallback": True}),
+        ("get_as_config", {"fallback": True}),
+    ],
+)
+def test_getters_use_default_for_none_value(getter, default):
+    config = SimpleConfig({"value": None})
+
+    result = getattr(config, getter)("value", default)
+
+    if getter == "get_as_config":
+        assert isinstance(result, SimpleConfig)
+        assert result._data == default
+    else:
+        assert result == default
