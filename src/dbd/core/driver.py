@@ -50,10 +50,9 @@ class Driver(Configurable):
         """Deploy changed sources and return non-fatal warnings.
 
         :return: Mapping of source names to warning messages.
-        :raises RuntimeError: When destination initialization fails and the
-            record keeper records the failure.
-        :raises Exception: When a deployment failure is raised after notifying
-            the record keeper.
+        :raises Exception: When destination initialization or source deployment
+            fails. The exception is passed to the record keeper before it is
+            re-raised.
         """
         self._record_keeper.start_session()
         success = False
